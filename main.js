@@ -283,19 +283,40 @@ screenings.innerHTML=films.map(([key,title,type,duration,shape],i)=>
 const previews=$$(".frame video");
 let watching=true;
 const autoBtn=$("#autoplay");
+
+function releaseClip(v){
+  clearTimeout(v.dwell);
+  v.dwell=0;
+  if(!v.hasAttribute("src"))return;
+  v.pause();
+  v.removeAttribute("src");
+  v.load();
+}
+function canPreview(v){
+  return watching && !document.hidden && !$("#light").open && !$("main").hidden &&
+         v.inView && !v.closest("button").hidden;
+}
+function startClip(v){
+  v.dwell=0;
+  if(!canPreview(v)||v.starting||!v.paused)return;
+  v.defaultMuted=v.muted=true;
+  if(!v.hasAttribute("src"))v.src="assets/"+v.dataset.src+"-inline.mp4";
+  v.starting=true;
+  v.play().catch(err=>{
+    if(err.name==="NotAllowedError")autoBtn.textContent="继续播放";
+  }).finally(()=>{v.starting=false});
+}
 function updateClips(){
-  const active=watching && !document.hidden && !$("#light").open && !$("main").hidden;
   previews.forEach(v=>{
-    if(active && v.inView && !v.closest("button").hidden){
-      v.defaultMuted=v.muted=true;
-      if(!v.hasAttribute("src"))v.src="assets/"+v.dataset.src+"-inline.mp4";
-      if(v.paused && !v.starting){
-        v.starting=true;
-        v.play().catch(err=>{
-          if(err.name==="NotAllowedError"){autoBtn.textContent="继续播放"}
-        }).finally(()=>{v.starting=false});
-      }
-    } else if(!v.paused || v.starting) v.pause();
+    if(canPreview(v)){
+      // Skip loading rows passed during a quick scroll.
+      if(v.paused && !v.starting && !v.dwell)v.dwell=setTimeout(()=>startClip(v),160);
+    }else{
+      clearTimeout(v.dwell);v.dwell=0;
+      if(!v.paused || v.starting)v.pause();
+      // Pause alone leaves range requests active in Chromium.
+      if(($("#light").open || $("main").hidden) && v.networkState===HTMLMediaElement.NETWORK_LOADING)releaseClip(v);
+    }
   });
 }
 const filmView=new IntersectionObserver(entries=>{
@@ -306,7 +327,7 @@ const posterView=new IntersectionObserver(entries=>{
   entries.forEach(({target:v,isIntersecting})=>{
     if(isIntersecting && !v.poster)v.poster="assets/"+v.dataset.src+".webp";
     if(!isIntersecting && v.hasAttribute("src") && !v.inView){
-      v.pause();v.removeAttribute("src");v.load();
+      releaseClip(v);
     }
   });
 },{rootMargin:"600px 0px"});
@@ -595,11 +616,29 @@ function playFilm(key){
   movie.onerror=()=>{
     if(light.open && movie.isConnected) media.innerHTML='<a href="'+path+'">暂时无法播放，点此打开原片</a>';
   };
-  movie.play().catch(()=>{if(light.open)movie.focus()});
+  const status=document.createElement("span");
+  status.className="film-wait";
+  status.setAttribute("role","status");
+  const waiting=()=>{
+    if(status.isConnected && !movie.paused){
+      status.hidden=false;
+      status.textContent="正在缓冲";
+    }
+  };
+  const clear=()=>{status.hidden=true;status.textContent=""};
+  media.append(status);
+  movie.onplaying=movie.onpause=movie.onended=clear;
+  movie.onwaiting=waiting;
+  movie.play().catch(()=>{clear();if(light.open && movie.isConnected)movie.focus()});
+  waiting();
 }
 
 light.onclose = () => {
-  media.innerHTML = "";updateClips();
+  if(light.open)return;
+  const player=$("video",media);
+  if(player){player.onerror=null;releaseClip(player)}
+  media.innerHTML = "";
+  updateClips();
 };
 $("#close").onclick = () => light.close();
 light.onclick = (e) => {
@@ -610,7 +649,7 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest("#mb")) menu(false);
   if (!x) return;
   if (x.dataset.film) playFilm(x.dataset.film);
-  if (x.hasAttribute("data-contact"))openMedia('<div class="contact-code"><img src="assets/contact.png" alt="微信二维码">微信扫码添加彭富华</div>');
+  if (x.hasAttribute("data-contact"))openMedia('<div class="contact-code"><img src="'+x.querySelector("img").src+'" alt="微信二维码">微信扫码添加彭富华</div>');
   if (x.dataset.zoom) openMedia(pic(x.dataset.zoom, x.getAttribute("aria-label")));
   if (x.dataset.demo)
     openMedia(

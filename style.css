@@ -3034,3 +3034,10 @@ footer.night h2 em{font:italic 1.14em/1.04 Georgia,"Times New Roman",serif;displ
  .compare-posters{justify-content:space-between;gap:4px}
  .compare-posters button{font-size:13px}
 }
+#media:has(video) {position:relative}
+#media video.wide {aspect-ratio:16/9}
+#media .film-wait:not([hidden]) {position:absolute;top:50%;left:50%;translate:-50% -50%;display:flex;align-items:center;gap:10px;background:rgb(10 12 16 / 86%);color:white;border-radius:30px;padding:12px 18px;font:500 14px var(--ui);white-space:nowrap;pointer-events:none;animation:wait-reveal .2s .6s both}
+.film-wait:before {content:"";width:14px;height:14px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:wait-spin .75s linear infinite}
+@keyframes wait-spin {to{transform:rotate(1turn)}}
+@keyframes wait-reveal {from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.film-wait:before,#media .film-wait:not([hidden]){animation:none}}
