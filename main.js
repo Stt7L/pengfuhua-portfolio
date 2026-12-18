@@ -141,10 +141,10 @@ function setupPractice() {
     const y=header.offsetHeight-host.getBoundingClientRect().top;
     if(range && ((y<0 && last===0)||(y>range && last===3)))return;
     const raw=range?Math.max(0,Math.min(1,y/range)):0;
-    const cursor=raw*3.7-.35;
-    const next=Math.round(cursor);
+    const cursor=raw*4-.5;
+    const next=Math.min(3,Math.max(0,Math.round(cursor)));
     pages.forEach((page,i)=>{
-      const dist=range?Math.min(1,Math.max(-1,cursor-i)):0;
+      const dist=range?Math.min(1,Math.max(-1,Math.min(3,Math.max(0,cursor))-i)):0;
       const amt=Math.min(1,Math.max(0,(Math.abs(dist)-.21)/.54));
       const k=amt*amt*(3-2*amt);
       page.style.setProperty("--cut",String(1-k));
@@ -161,7 +161,7 @@ function setupPractice() {
   function schedule(){if(!frame)frame=requestAnimationFrame(draw)}
   tabs.forEach((btn,i)=>btn.onclick=()=>{
     const top=scrollY+host.getBoundingClientRect().top-header.offsetHeight;
-    scrollTo({top:top+span()*((i+.35)/3.7),behavior:reduced.matches?"instant":"smooth"});
+    scrollTo({top:top+span()*((i+.5)/4),behavior:reduced.matches?"instant":"smooth"});
   });
   window.addEventListener("scroll",schedule,{passive:true});
   window.addEventListener("resize",()=>{last=-1;schedule()});
@@ -265,85 +265,161 @@ const films = [
   ["shure", "声音背后的品牌", "品牌介绍", "00:56", "portrait", "品牌宣传"],
   ["student-two", "集训后，我变了什么？", "学员专访", "01:39", "wide", "人物访谈"]
 ];
-const screenings=$(".screenings");
-const categories=["全部","产品实测","人物访谈","活动纪实","品牌宣传","行业内容","设计动效"];
-const catalogue=$(".genres");
 const num=n=>String(n).padStart(2,"0");
-catalogue.innerHTML=categories.map((kind,i)=>
-  '<button type="button" aria-pressed="'+(i===0)+'">'+kind+'<sup>'+
-  num(i ? films.filter(f=>f[5]===kind).length : films.length)+'</sup></button>'
-).join("");
-screenings.innerHTML=films.map(([key,title,type,duration,shape],i)=>
-  '<button type="button" data-film="'+key+'" class="'+shape+'" aria-label="有声播放'+type+'《'+title+'》 '+duration+'">'+
-  '<span class="slate">'+num(i+1)+' / '+type+'<time>'+duration+'</time></span>'+
-  '<span class="frame"><video muted loop playsinline preload="none" data-src="'+key+'" aria-hidden="true"></video>'+
-  '<span class="listen" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></svg>有声播放</span></span>'+
-  '<strong>'+title+'</strong></button>'
-).join("");
-const previews=$$(".frame video");
-let watching=true;
-const autoBtn=$("#autoplay");
+const libraryGrid=$(".film-grid");
+const genres=$(".genres");
+const categoryNames=["全部","产品实测","人物访谈","活动纪实","品牌宣传","行业内容","设计动效"];
+const lineups=[[1,5,8,0,3],[7,10,9,2,4],[11,12,27,16,6],[21,15,20,26,14],[13,18,19,22],[29,24,25,30],[31,23,17,28]].map(row=>row.map(i=>films[i]));
+const focusY={display:32,print:18,broadcast:32,materials:16,identity:35,ink:13,university:39,kit:22,duplex:18,remote:41,service:21,winter:41,shure:20,exam:27};
+const playIcon='<svg viewBox="0 0 20 20" fill="currentColor"><path d="M5 3 17 10 5 17Z"/></svg>';
+const pauseIcon='<svg viewBox="0 0 20 20" fill="currentColor"><path d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg>';
+const soundOff='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M11 5 8 7.1M5 9H3v6h4l5 4V11M16 8q2.4 2.2 1.5 5M19 5q4.1 4.1 1.8 11M3 3l18 18"/></svg>';
+let filmPage=0, sets=lineups, watching=true, inGallery=false, previews=[], engaged=null, dwell, preheat;
+genres.innerHTML=categoryNames.map((s,i)=>'<button type="button" aria-pressed="'+(!i)+'">'+s+'</button>').join("");
+const filters=$$("button",genres);
+const pager=$(".film-pager");
+function groupClips(selection){
+  if(!selection)return lineups;
+  const pool=films.filter(f=>f[5]===categoryNames[selection]);
+  if(pool.length<=5)return [ordered(pool)];
 
+  const wides=pool.filter(f=>f[4]==="wide");
+  const other=pool.filter(f=>f[4]!=="wide");
+  const a=[],b=[];
+  [...wides,...other].forEach((f,i)=>(i%2?b:a).push(f));
+  return [ordered(a),ordered(b)];
+  function ordered(row){
+    const sorted=[...row].sort((a,b)=>Number(b[4]==="wide")-Number(a[4]==="wide"));
+    return sorted;
+  }
+}
 function releaseClip(v){
-  clearTimeout(v.dwell);
-  v.dwell=0;
-  if(!v.hasAttribute("src"))return;
   v.pause();
-  v.removeAttribute("src");
-  v.load();
+  if(v.hasAttribute("src")){v.removeAttribute("src");v.load()}
 }
-function canPreview(v){
-  return watching && !document.hidden && !$("#light").open && !$("main").hidden &&
-         v.inView && !v.closest("button").hidden;
-}
-function startClip(v){
-  v.dwell=0;
-  if(!canPreview(v)||v.starting||!v.paused)return;
-  v.defaultMuted=v.muted=true;
-  if(!v.hasAttribute("src"))v.src="assets/"+v.dataset.src+"-inline.mp4";
-  v.starting=true;
+function playPreview(v){
+  if(!v || !v.isConnected || !v.paused || v.busy)return;
+  v.muted=v.defaultMuted=true;
+  if(!v.hasAttribute("src"))v.src="assets/"+v.dataset.src+"-inline.mp4?v=29";
+  v.busy=true;
   v.play().catch(err=>{
-    if(err.name==="NotAllowedError")autoBtn.textContent="继续播放";
-  }).finally(()=>{v.starting=false});
+    if(err.name==="NotAllowedError" && v===previews[0] && v.isConnected){
+      watching=false;reflectPreview();
+    }
+  }).finally(()=>{v.busy=false});
+}
+function reflectPreview(){
+  const b=$("#autoplay");
+  if(!b)return;
+  const label=watching?"暂停静音预览":"继续静音预览";
+  b.setAttribute("aria-label",label);b.title=label;
+  b.innerHTML=watching?pauseIcon:playIcon;
+}
+function visibleGallery(){
+  return inGallery && watching && !document.hidden && !$("#light").open && !$("main").hidden;
 }
 function updateClips(){
-  previews.forEach(v=>{
-    if(canPreview(v)){
-      // Skip loading rows passed during a quick scroll.
-      if(v.paused && !v.starting && !v.dwell)v.dwell=setTimeout(()=>startClip(v),160);
-    }else{
-      clearTimeout(v.dwell);v.dwell=0;
-      if(!v.paused || v.starting)v.pause();
-      // Pause alone leaves range requests active in Chromium.
-      if(($("#light").open || $("main").hidden) && v.networkState===HTMLMediaElement.NETWORK_LOADING)releaseClip(v);
+  clearTimeout(dwell);clearTimeout(preheat);
+  if(!visibleGallery()){
+    for(const v of previews){
+      v.pause();
+      if(v.networkState===2 && (!inGallery || $("#light").open || $("main").hidden))releaseClip(v);
     }
-  });
+    return;
+  }
+  const hero=previews[0];
+  hero.onplaying=()=>{if(visibleGallery())queueThumbnails()};
+  dwell=setTimeout(()=>{
+    if(!visibleGallery())return;
+    playPreview(hero);
+    if(engaged)playPreview(engaged);
+    if(hero.readyState>=3)queueThumbnails();
+  },130);
 }
-const filmView=new IntersectionObserver(entries=>{
-  entries.forEach(e=>e.target.inView=e.isIntersecting);
-  updateClips();
-});
-const posterView=new IntersectionObserver(entries=>{
-  entries.forEach(({target:v,isIntersecting})=>{
-    if(isIntersecting && !v.poster)v.poster="assets/"+v.dataset.src+".webp";
-    if(!isIntersecting && v.hasAttribute("src") && !v.inView){
-      releaseClip(v);
+function queueThumbnails(){
+  clearTimeout(preheat);
+  const conn=navigator.connection;
+  if(conn?.saveData || /2g/.test(conn?.effectiveType||""))return;
+  let i=1;
+  const next=()=>{
+    if(!visibleGallery()||i>=previews.length)return;
+    const hero=previews[0];
+    if(hero.readyState<3)return;
+    if(hero.networkState!==2 || hero.buffered.length && hero.buffered.end(0)>4.5){
+      playPreview(previews[i++]);
     }
-  });
-},{rootMargin:"600px 0px"});
-previews.forEach(v=>{filmView.observe(v);posterView.observe(v)});
-autoBtn.onclick=()=>{
-  watching=autoBtn.textContent==="继续播放";
-  autoBtn.textContent=watching?"暂停播放":"继续播放";
-  updateClips();
-};
-const kinds=$$("button",catalogue);
-kinds.forEach((btn,i)=>btn.onclick=()=>{
-  kinds.forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));
-  screenings.classList.toggle("filtered",i!==0);
-  previews.forEach((v,n)=>v.closest("button").hidden=i!==0 && films[n][5]!==categories[i]);
+    preheat=setTimeout(next,360);
+  };
+  preheat=setTimeout(next,360);
+}
+function paintFilms(){
+  clearTimeout(preheat);clearTimeout(dwell);
+  previews.forEach(releaseClip);engaged=null;
+  const list=sets[filmPage];
+  libraryGrid.dataset.size=list.length;
+  libraryGrid.classList.toggle("trio-vertical",list.length===3 && list[1][4]==="portrait");
+  libraryGrid.innerHTML=list.map(([key,title,type,duration,shape],i)=>{
+    const lead=i===0, portrait=shape==="portrait", tall=list.length===4 && i===3;
+    const field=lead && portrait?' style="--photo:url(assets/'+key+'.webp)"':"";
+    const markup='<button type="button" class="film-tile" data-film="'+key+'" aria-label="有声播放《'+title+'》 '+type+' '+duration+'">'+
+      '<span class="film-picture"'+field+'>'+
+        '<video muted playsinline loop preload="none" data-src="'+key+'" aria-hidden="true" style="--focus:'+(focusY[key]||30)+'%" poster="assets/'+key+'.webp"></video>'+
+        (lead?'':'<time>'+duration+'</time>')+
+        '<i class="tile-play" aria-hidden="true">'+playIcon+'</i>'+
+      '</span>'+(lead?'<span class="feature-caption"><strong>'+title+'</strong><time>'+duration+'</time><i class="muted-mark" aria-hidden="true">'+soundOff+'</i></span>':'<strong>'+title+'</strong>')+'</button>';
+    return '<article class="clip '+shape+(lead?' featured':'')+(tall?' tall':'')+'">'+markup+
+      (lead?'<button type="button" id="autoplay"></button>':"")+'</article>';
+  }).join("");
+  previews=$$("video",libraryGrid);
+  for(const v of previews){
+    const tile=v.closest("button");
+    const prioritize=()=>{engaged=v;if(visibleGallery())playPreview(v)};
+    tile.onpointerenter=e=>{if(e.pointerType==="mouse")prioritize()};
+    tile.onfocus=()=>{if(tile.matches(":focus-visible"))prioritize()};
+    tile.onpointerleave=tile.onblur=()=>{if(engaged===v)engaged=null};
+  }
+  pager.hidden=sets.length<2;
+  $("output",pager).innerHTML='<b>'+num(filmPage+1)+'</b> / '+num(sets.length);
+  $("#autoplay").onclick=()=>{watching=!watching;reflectPreview();updateClips()};
+  reflectPreview();updateClips();
+}
+function turnFilms(step){
+  if(sets.length<2)return;
+  filmPage=(filmPage+step+sets.length)%sets.length;
+  paintFilms();
+}
+filters.forEach((button,i)=>button.onclick=()=>{
+  filters.forEach(b=>b.setAttribute("aria-pressed",String(button===b)));
+  sets=groupClips(i);filmPage=0;paintFilms();
+  const r=button.getBoundingClientRect(),g=genres.getBoundingClientRect();
+  if(r.right>g.right||r.left<g.left)genres.scrollBy({left:r.left-g.left-12,behavior:reduced.matches?"instant":"smooth"});
+});
+$$("button",pager).forEach(b=>b.onclick=()=>turnFilms(Number(b.dataset.turn)));
+$("#films").addEventListener("keydown",e=>{
+  if(e.altKey||e.metaKey||!["ArrowLeft","ArrowRight"].includes(e.key)||sets.length<2)return;
+  const tile=e.target.closest(".film-tile");
+  if(tile||pager.contains(e.target)){
+    e.preventDefault();turnFilms(e.key==="ArrowLeft"?-1:1);
+    if(tile)$(".featured button").focus({preventScroll:true});
+  }
+});
+let startTouch=null,ignoreTap=0;
+libraryGrid.addEventListener("touchstart",e=>{
+  startTouch=e.touches.length===1?e.touches[0]:null;
+},{passive:true});
+libraryGrid.addEventListener("touchend",e=>{
+  if(!startTouch || sets.length===1)return;
+  const dx=e.changedTouches[0].clientX-startTouch.clientX,dy=e.changedTouches[0].clientY-startTouch.clientY;
+  startTouch=null;
+  if(Math.abs(dx)>46 && Math.abs(dx)>Math.abs(dy)*1.6){ignoreTap=performance.now()+300;turnFilms(dx>0?-1:1)}
+},{passive:true});
+libraryGrid.addEventListener("click",e=>{if(e.detail && performance.now()<ignoreTap){e.preventDefault();e.stopPropagation()}},true);
+paintFilms();
+const filmView=new IntersectionObserver(([entry])=>{
+  inGallery=entry.isIntersecting;
   updateClips();
 });
+filmView.observe(libraryGrid);
 document.addEventListener("visibilitychange",updateClips);
 window.addEventListener("pageshow",updateClips);
 
@@ -605,41 +681,145 @@ function openMedia(html) {
   light.showModal();updateClips();
 }
 
+// Use native HLS on Safari. Other browsers get the locally bundled player on demand.
+const nativeStream=!!document.createElement("video").canPlayType("application/vnd.apple.mpegurl");
+const streamOK=/^https?:$/.test(location.protocol);
+let hlsLoader;
+function loadEngine(){
+  if(!streamOK||nativeStream)return Promise.resolve(null);
+  if(!hlsLoader)hlsLoader=new Promise(resolve=>{
+    const s=document.createElement("script");
+    s.src="assets/vendor/hls-1.7.5/hls.light.min.js";
+    s.async=true;
+    s.onload=()=>resolve(window.Hls?.isSupported()?window.Hls:null);
+    s.onerror=()=>resolve(null);
+    document.head.append(s);
+  });
+  return hlsLoader;
+}
+if(streamOK && !nativeStream && !navigator.connection?.saveData){
+  if(window.requestIdleCallback)requestIdleCallback(loadEngine,{timeout:1700});
+  else setTimeout(loadEngine,750);
+}
+const streamURL=key=>"assets/stream/"+key+"/";
+const warmSet=new Set();
+let warmTimer;
+function cue(key){
+  if(!streamOK || navigator.connection?.saveData || warmSet.has(key) || light.open)return;
+  warmSet.add(key);
+  loadEngine();
+  const parts=["index.m3u8","init.mp4"];
+  if(key==="showreel")parts.push("000.m4s");
+  for(const p of parts)fetch(streamURL(key)+p,{priority:"low",cache:"force-cache"}).then(r=>r.arrayBuffer()).catch(()=>{});
+}
+document.addEventListener("pointerover",e=>{
+  const target=e.target.closest("[data-film]");
+  if(!target||target.contains(e.relatedTarget)||e.pointerType!=="mouse")return;
+  clearTimeout(warmTimer);
+  warmTimer=setTimeout(()=>cue(target.dataset.film),220);
+});
+document.addEventListener("pointerout",e=>{
+  const target=e.target.closest("[data-film]");
+  if(target && !target.contains(e.relatedTarget))clearTimeout(warmTimer);
+});
+let destroyPlayer=()=>{};
 function playFilm(key){
+  clearTimeout(warmTimer);
+  destroyPlayer();
   const reel=key==="showreel";
   const [_,title,,,shape]=films.find(([k])=>k===key) || ["","映场 Ⅷ · 完整版","","","wide"];
-  const path="assets/"+key+".mp4?v=27";
-  openMedia('<video class="'+shape+'" controls playsinline aria-label="'+title+'" poster="assets/'+
-    (reel?"reel-cover":key)+'.webp" src="'+path+'"></video>');
-  const movie=$("video",media);
-  movie.defaultMuted=movie.muted=false;
-  movie.onerror=()=>{
-    if(light.open && movie.isConnected) media.innerHTML='<a href="'+path+'">暂时无法播放，点此打开原片</a>';
-  };
-  const status=document.createElement("span");
-  status.className="film-wait";
-  status.setAttribute("role","status");
-  const waiting=()=>{
-    if(status.isConnected && !movie.paused){
-      status.hidden=false;
-      status.textContent="正在缓冲";
-    }
-  };
+  const path="assets/"+key+".mp4?v=27", stream=streamURL(key)+"index.m3u8";
+  const poster="assets/"+(reel?"reel-cover":key)+".webp";
+  openMedia('<video class="'+shape+'" controls playsinline aria-label="'+title+'" poster="'+poster+'"></video>'+
+    '<span class="film-wait" role="status" hidden></span>'+
+    '<button type="button" class="quality" hidden></button>');
+  const v=$("video",media),status=$(".film-wait",media),toggle=$(".quality",media);
+  let engine=null,gen=0,finished=false,original=false,watchdog;
+  const valid=()=>!finished&&v.isConnected&&light.open;
+  const waiting=()=>{if(valid()){status.textContent="正在缓冲";status.hidden=false}};
   const clear=()=>{status.hidden=true;status.textContent=""};
-  media.append(status);
-  movie.onplaying=movie.onpause=movie.onended=clear;
-  movie.onwaiting=waiting;
-  movie.play().catch(()=>{clear();if(light.open && movie.isConnected)movie.focus()});
-  waiting();
+  function teardown(){
+    gen++;clearTimeout(watchdog);
+    v.onerror=v.onwaiting=v.onplaying=v.onpause=v.onloadedmetadata=null;
+    if(engine){engine.destroy();engine=null}
+    releaseClip(v);
+  }
+  destroyPlayer=()=>{
+    if(finished)return;
+    finished=true;teardown();
+  };
+  function select(hd,position=0,resume=true){
+    if(!valid())return;
+    const appliedVolume=v.volume;
+    const mute=v.muted;
+    teardown();
+    const stamp=gen;
+    const current=()=>stamp===gen && valid();
+    v.volume=appliedVolume;v.muted=mute;
+    original=hd;
+    toggle.hidden=!streamOK;
+    toggle.textContent=hd?"切换流畅":(reel?"高清原片 · 1080P":"高清原片");
+    toggle.title=hd?"使用分段播放":"播放高清 MP4";
+    function fallback(){
+      if(!current())return;
+      if(!hd){
+        toggle.hidden=true;
+        select(true,v.currentTime||position,resume);
+        toggle.hidden=true;
+      }else{
+        destroyPlayer();
+        media.innerHTML='<a href="'+path+'">暂时无法播放，点此打开原片</a>';
+      }
+    }
+    function attempt(){
+      if(!current()||!resume)return;
+      v.play().catch(e=>{
+        if(!current()||e.name==="AbortError")return;
+        if(e.name==="NotAllowedError"){clear();v.focus();return}
+        fallback();
+      });
+    }
+    v.onplaying=()=>{clearTimeout(watchdog);clear()};
+    v.onpause=()=>{if(v.readyState>0)clear()};
+    v.onwaiting=waiting;
+    v.onerror=fallback;
+    v.onloadedmetadata=()=>{
+      if(!current())return;
+      if(position>0 && Math.abs(v.currentTime-position)>.35)v.currentTime=Math.min(position,v.duration-.08);
+      if(!resume)clear();
+    };
+    waiting();
+    if(!hd)watchdog=setTimeout(()=>{if(current()&&v.readyState<2)fallback()},12500);
+    if(hd || nativeStream){
+      v.src=hd?path:stream;
+      attempt();
+      return;
+    }
+    loadEngine().then(Hls=>{
+      if(!current())return;
+      if(!Hls){fallback();return}
+      const player=engine=new Hls({
+        maxBufferLength:16,maxMaxBufferLength:24,backBufferLength:12,
+        startPosition:position,enableWorker:true,lowLatencyMode:false,
+        capLevelToPlayerSize:true
+      });
+      player.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal)fallback()});
+      player.on(Hls.Events.MEDIA_ATTACHED,()=>{if(current())player.loadSource(stream)});
+      player.on(Hls.Events.MANIFEST_PARSED,attempt);
+      player.attachMedia(v);
+    }).catch(fallback);
+  }
+  v.defaultMuted=v.muted=false;
+  toggle.onclick=()=>select(!original,v.currentTime,!v.paused||v.readyState<2);
+  select(!streamOK);
 }
-
-light.onclose = () => {
+light.onclose=()=>{
   if(light.open)return;
-  const player=$("video",media);
-  if(player){player.onerror=null;releaseClip(player)}
-  media.innerHTML = "";
+  destroyPlayer();
+  media.innerHTML="";
   updateClips();
 };
+
 $("#close").onclick = () => light.close();
 light.onclick = (e) => {
   if (e.target === light) light.close();
@@ -946,4 +1126,4 @@ const reveal = new IntersectionObserver(
     }),
   { threshold: 0.08 },
 );
-$$(".film-head,#works h2,footer h2").forEach((el) => reveal.observe(el));
+$$(".cinema-bar,#works h2,footer h2").forEach((el) => reveal.observe(el));

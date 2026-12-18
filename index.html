@@ -1,6 +1,6 @@
 <!doctype html>
 
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>彭富华 · 个人作品集 / PENG FUHUA</title><meta name="description" content="彭富华，佛山。内容运营、视觉设计、动效与数字交互作品。"><meta name="theme-color" content="#f6f4ef"><link rel="stylesheet" href="style.css?v=28"><script src="main.js?v=28" defer></script></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>彭富华 · 个人作品集 / PENG FUHUA</title><meta name="description" content="彭富华，佛山。内容运营、视觉设计、动效与数字交互作品。"><meta name="theme-color" content="#f6f4ef"><link rel="stylesheet" href="style.css?v=29"><script src="main.js?v=29" defer></script></head>
 
 <body>
 
@@ -71,32 +71,26 @@
 
 <section id="skills" aria-label="关于我">
   <div class="practice-pin">
-    <div class="eyebrow">02 / PRACTICE <span>彭富华　 /　 关于我</span></div>
     <div class="scenes">
       <article class="scene publishing" id="practice-1">
         <div class="scene-copy">
           <h2>CONTENT</h2>
           <h3>内容运营</h3>
-          <p>在办公设备和传媒教育行业，我做过抖音、小红书和视频号运营，也参与过直播间搭建和社群维护。</p>
-          <p>拍打印机时，我会拿厚纸、不干胶做一次实测，把纸怎么进、印出来是什么样拍给客户看。</p>
-          <button data-film="materials">看物料实测 <span>00:50</span></button>
         </div>
-        <div class="scene-art contact-prints" aria-hidden="true">
+        <div class="scene-art contact-prints">
           <div class="scene-orbit"></div>
           <img src="assets/scene-pitch.webp" alt="" loading="lazy">
           <img src="assets/scene-sheets.webp" alt="" loading="lazy">
           <img src="assets/scene-speaker.webp" alt="" loading="lazy">
+          <button class="scene-target" data-film="materials" aria-label="播放物料实测"></button>
         </div>
       </article>
       <article class="scene editing" id="practice-2">
         <div class="scene-copy">
           <h2>MOTION</h2>
           <h3>拍摄与剪辑</h3>
-          <p>从选题、脚本到现场拍摄和后期剪辑，我都能独立完成。</p>
-          <p>剪考后访谈时，我把提问做成字幕。学生回忆起考试那天，我就切到当时的影像，再回到她说话时的表情。</p>
-          <button data-film="interview-b">看考后访谈 <span>02:06</span></button>
         </div>
-        <div class="scene-art cut-room" aria-hidden="true">
+        <div class="scene-art cut-room">
           <div class="cut-strip">
             <div class="cut-main"><img src="assets/scene-talk.webp" alt="" loading="lazy"></div>
             <div class="cut-sequence">
@@ -106,49 +100,52 @@
               <i></i>
             </div>
           </div>
+          <button class="scene-target" data-film="interview-b" aria-label="播放考后访谈"></button>
         </div>
       </article>
       <article class="scene editorial" id="practice-3">
         <div class="scene-copy">
           <h2>VISUAL</h2>
-          <h3>画册与平面设计</h3>
-          <p>平时做公众号长图、小红书组图，也做过线下活动物料和 26 页招生手册。</p>
-          <p>设计《岸线跑者》时，我把一条十公里的路线编进 12 页。先看沿海公路，再走近跑者，最后把镜头推到外套的纹理和鞋底。</p>
-          <a href="#project/book">翻阅画册 <span>12 PAGES</span></a>
+          <h3>平面设计</h3>
         </div>
-        <div class="scene-art pages" aria-hidden="true">
+        <div class="scene-art pages">
           <img src="assets/b0.webp" alt="" loading="lazy">
           <div class="leaf-pair"><img src="assets/b2.webp" alt="" loading="lazy"><img src="assets/b3.webp" alt="" loading="lazy"></div>
+          <a class="scene-target" href="#project/book" aria-label="翻阅画册"></a>
         </div>
       </article>
       <article class="scene interactive" id="practice-4">
         <div class="scene-copy">
           <h2>DIGITAL</h2>
           <h3>三维与交互</h3>
-          <p>我把《落日上岸》海报里的太阳、磁带和海浪放上主屏，用 Blender 搭出两侧的灯架和侧屏，预演现场效果。</p>
-          <p>观众还能在网页里切换日夜场景、收藏两天的演出，生成自己的观演卡。</p>
-          <button data-demo="lineup">体验演出单 <span>LIVE DEMO</span></button>
         </div>
-        <div class="scene-art festival" aria-hidden="true">
+        <div class="scene-art festival">
           <div class="scene-orbit"></div>
           <img src="assets/scene-stage.webp" alt="" loading="lazy">
           <img src="assets/a8.webp" alt="" loading="lazy">
+          <button class="scene-target" data-demo="lineup" aria-label="体验演出单"></button>
         </div>
       </article>
     </div>
     <div class="story-index" role="group" aria-label="浏览四项工作内容">
-      <button aria-controls="practice-1"><span>01</span>内容运营</button>
-      <button aria-controls="practice-2"><span>02</span>视频剪辑</button>
-      <button aria-controls="practice-3"><span>03</span>视觉设计</button>
-      <button aria-controls="practice-4"><span>04</span>三维交互</button>
+      <button aria-controls="practice-1" aria-label="内容运营" style="--step:0"></button>
+      <button aria-controls="practice-2" aria-label="拍摄与剪辑" style="--step:1"></button>
+      <button aria-controls="practice-3" aria-label="平面设计" style="--step:2"></button>
+      <button aria-controls="practice-4" aria-label="三维与交互" style="--step:3"></button>
     </div>
   </div>
 </section>
-<section id="films" class="night">
-<div class="eyebrow">03 / FILM ARCHIVE <span>影像作品　 /　 32</span></div>
-<div class="film-head"><h2>ON <span>AIR</span><i></i></h2><p>静音预览 · 点开有声<br><button id="autoplay">暂停播放</button></p></div>
-<div class="genres" role="group" aria-label="按类型查看影像"></div>
-<div class="screenings"></div>
+<section id="films" class="night" aria-label="影像作品">
+  <div class="cinema-bar">
+    <h2>ON <span>AIR</span><i></i></h2>
+    <div class="genres" role="group" aria-label="筛选影像作品"></div>
+    <div class="film-pager">
+      <button type="button" data-turn="-1" aria-label="上一组影像"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+      <output aria-live="polite"></output>
+      <button type="button" data-turn="1" aria-label="下一组影像"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+  </div>
+  <div class="film-grid"></div>
 </section>
 <section id="works" class="night">
 <div class="eyebrow">04 / DESIGN ARCHIVE <span>2024 — 2026</span></div>
