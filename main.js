@@ -104,10 +104,27 @@ const projects = [
     "",
   ],
 ];
+// Defer the other galleries even when browser lazy-loading would pull them in.
+function revealArt(scope){
+  for(const img of $$("img[data-art]",scope)){
+    img.fetchPriority="low";
+    img.src=img.dataset.art;
+    img.removeAttribute("data-art");
+  }
+}
+function observeArt(scope,margin){
+  const io=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      if(!entry.isIntersecting)continue;
+      revealArt(entry.target);
+      io.unobserve(entry.target);
+    }
+  },{rootMargin:margin});
+  scope.forEach(target=>io.observe(target));
+}
 const pic = (k, alt = "", lazy = false) =>
   "<img " +
-  (lazy ? 'loading="lazy" ' : "") +
-  'decoding="async" draggable="false" src="assets/' +
+  'decoding="async" draggable="false" ' + (lazy ? 'data-art' : 'src') + '="assets/' +
   (k.endsWith(".jpg") ? k : k + ".webp") +
   '" alt="' +
   alt +
@@ -139,11 +156,12 @@ function setupPractice() {
     frame=0;
     const range=span();
     const y=header.offsetHeight-host.getBoundingClientRect().top;
-    if(range && ((y<0 && last===0)||(y>range && last===3)))return;
+    if(range && (y < -stage.offsetHeight-180 || y > range+stage.offsetHeight-55))return;
     const raw=range?Math.max(0,Math.min(1,y/range)):0;
     const cursor=raw*4-.5;
     const next=Math.min(3,Math.max(0,Math.round(cursor)));
     pages.forEach((page,i)=>{
+      if(page.dataset.ready!=="1" && (!range || Math.abs(i-cursor)<1.2)){revealArt(page);page.dataset.ready="1"}
       const dist=range?Math.min(1,Math.max(-1,Math.min(3,Math.max(0,cursor))-i)):0;
       const amt=Math.min(1,Math.max(0,(Math.abs(dist)-.21)/.54));
       const k=amt*amt*(3-2*amt);
@@ -179,7 +197,7 @@ const archive=[
 ];
 $(".fan").innerHTML=archive.map(([en,title,sub,k],i)=>
   '<button type="button" data-film="showreel" class="sheet" aria-label="'+title+'，播放完整作品集《映场 Ⅷ》" style="--i:'+i+'">'+
-  '<small>0'+(i+1)+'<span>2026</span></small>'+pic(k,"")+'<span class="file-kind">'+en+'</span><strong>'+title+'</strong>'+
+  '<small>0'+(i+1)+'<span>2026</span></small>'+pic(k,"",true)+'<span class="file-kind">'+en+'</span><strong>'+title+'</strong>'+
   '<span class="file-note">'+sub+'</span><small>PLAY SHOWREEL<span>02:01</span></small></button>'
 ).join("");
 const folder=$(".folder");
@@ -196,11 +214,13 @@ let closeTimer;
 function setFan(open) {
   clearTimeout(closeTimer);
   indexPanel.classList.toggle("unfold",open);
+  if(open)revealArt(fan);
   fan.inert = !open;
   toggle.setAttribute("aria-expanded",String(open));
   toggle.textContent = open ? "收起目录  −" : "展开目录  +";
 }
 setFan(false);
+observeArt([indexPanel],"-48px 0px 100px");
 folder.addEventListener("pointerenter", e=>{
   if(e.pointerType==="mouse"||e.pointerType==="pen") setFan(true);
 });
@@ -320,6 +340,9 @@ function visibleGallery(){
 }
 function updateClips(){
   clearTimeout(dwell);clearTimeout(preheat);
+  if(inGallery) {
+    for(const v of previews)if(!v.hasAttribute("poster"))v.poster="assets/"+v.dataset.src+".webp";
+  }
   if(!visibleGallery()){
     for(const v of previews){
       v.pause();
@@ -363,7 +386,7 @@ function paintFilms(){
     const field=lead && portrait?' style="--photo:url(assets/'+key+'.webp)"':"";
     const markup='<button type="button" class="film-tile" data-film="'+key+'" aria-label="有声播放《'+title+'》 '+type+' '+duration+'">'+
       '<span class="film-picture"'+field+'>'+
-        '<video muted playsinline loop preload="none" data-src="'+key+'" aria-hidden="true" style="--focus:'+(focusY[key]||30)+'%" poster="assets/'+key+'.webp"></video>'+
+        '<video muted playsinline loop preload="none" data-src="'+key+'" aria-hidden="true" style="--focus:'+(focusY[key]||30)+'%"></video>'+
         (lead?'':'<time>'+duration+'</time>')+
         '<i class="tile-play" aria-hidden="true">'+playIcon+'</i>'+
       '</span>'+(lead?'<span class="feature-caption"><strong>'+title+'</strong><time>'+duration+'</time><i class="muted-mark" aria-hidden="true">'+soundOff+'</i></span>':'<strong>'+title+'</strong>')+'</button>';
@@ -483,6 +506,7 @@ function mountRow(items, row) {
   };
 }
 rows.forEach(mountRow);
+observeArt($$(".track a"),"-50px 0px 5px");
 $(".marquee").innerHTML = (
   "<span>" +
   "CONTENT DESIGN <b></b> MOTION GRAPHICS <b></b> BRAND VISION <b></b> DIGITAL EXPERIENCE <b></b> ".repeat(
@@ -540,6 +564,7 @@ reduced.addEventListener("change", () => {
   rotLabel();
 });
 const tiles = $$(".tile");
+observeArt([ring],"-50px 0px 200px");
 let pos = 0,
   target = 0,
   last = 0,
@@ -694,6 +719,7 @@ function loadEngine(){
     const s=document.createElement("script");
     s.src="assets/vendor/hls-1.7.5/hls.light.min.js";
     s.async=true;
+    s.fetchPriority="high";
     s.onload=()=>resolve(window.Hls?.isSupported()?window.Hls:null);
     s.onerror=()=>resolve(null);
     document.head.append(s);
@@ -707,12 +733,12 @@ if(streamOK && !nativeStream && !navigator.connection?.saveData){
 const streamURL=key=>"assets/stream/"+key+"/";
 const warmSet=new Set();
 let warmTimer;
-function cue(key){
-  if(!streamOK || navigator.connection?.saveData || warmSet.has(key) || light.open)return;
+function cue(key,fromClick=false){
+  if(!streamOK || navigator.connection?.saveData || warmSet.has(key) || (!fromClick && light.open))return;
   warmSet.add(key);
   loadEngine();
   const parts=["index.m3u8","init.mp4"];
-  if(key==="showreel")parts.push("000.m4s");
+  if(key==="showreel" && !fromClick)parts.push("000.m4s");
   for(const p of parts)fetch(streamURL(key)+p,{priority:"low",cache:"force-cache"}).then(r=>r.arrayBuffer()).catch(()=>{});
 }
 document.addEventListener("pointerover",e=>{
@@ -792,13 +818,27 @@ function playFilm(key){
       if(!resume)clear();
     };
     waiting();
-    if(!hd)watchdog=setTimeout(()=>{if(current()&&v.readyState<2)fallback()},12500);
+    // A slow start alone does not justify discarding the stream for a much larger MP4.
+    if(!hd)watchdog=setTimeout(()=>{
+      if(current()&&v.readyState<2)status.textContent="网络较慢，正在加载";
+    },8000);
     if(hd || nativeStream){
       v.src=hd?path:stream;
       attempt();
       return;
     }
-    loadEngine().then(Hls=>{
+    // Start the small manifest requests alongside player setup.
+    cue(key,true);
+    const launch=async()=>{
+      if(!window.Hls && hlsNativeAvailable){
+        let timeout;
+        const deadline=new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),1800)});
+        try{return await Promise.race([loadEngine(),deadline])}
+        finally{clearTimeout(timeout)}
+      }
+      return loadEngine();
+    };
+    launch().then(Hls=>{
       if(!current())return;
       if(!Hls){
         if(hlsNativeAvailable){v.src=stream;attempt()}
@@ -806,7 +846,13 @@ function playFilm(key){
         return;
       }
       const player=engine=new Hls({
-        maxBufferLength:16,maxMaxBufferLength:24,backBufferLength:12,
+        // Keep the same request on slow first bytes, including cache misses.
+        fragLoadPolicy:{default:{
+          ...Hls.DefaultConfig.fragLoadPolicy.default,
+          maxTimeToFirstByteMs:30000,
+          timeoutRetry:{maxNumRetry:1,retryDelayMs:500,maxRetryDelayMs:1000}
+        }},
+        maxBufferLength:10,maxMaxBufferLength:16,backBufferLength:12,
         startPosition:position,enableWorker:true,lowLatencyMode:false,
         capLevelToPlayerSize:true
       });
