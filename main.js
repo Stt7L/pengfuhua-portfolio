@@ -682,7 +682,10 @@ function openMedia(html) {
 }
 
 // Use native HLS on Safari. Other browsers get the locally bundled player on demand.
-const nativeStream=!!document.createElement("video").canPlayType("application/vnd.apple.mpegurl");
+const hlsNativeAvailable=!!document.createElement("video").canPlayType("application/vnd.apple.mpegurl");
+// Safari keeps native controls and AirPlay. With MediaSource, start after the first segment.
+const canAppend=!!window.MediaSource?.isTypeSupported?.('video/mp4; codecs="avc1.42E01E, mp4a.40.2"');
+const nativeStream=hlsNativeAvailable && (!canAppend || /Apple/.test(navigator.vendor));
 const streamOK=/^https?:$/.test(location.protocol);
 let hlsLoader;
 function loadEngine(){
@@ -797,7 +800,11 @@ function playFilm(key){
     }
     loadEngine().then(Hls=>{
       if(!current())return;
-      if(!Hls){fallback();return}
+      if(!Hls){
+        if(hlsNativeAvailable){v.src=stream;attempt()}
+        else fallback();
+        return;
+      }
       const player=engine=new Hls({
         maxBufferLength:16,maxMaxBufferLength:24,backBufferLength:12,
         startPosition:position,enableWorker:true,lowLatencyMode:false,
